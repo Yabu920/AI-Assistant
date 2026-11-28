@@ -6,7 +6,8 @@ An adaptive code generation research project using UCB reinforcement learning
 **Status:** typed contracts, code generation, the UCB learner, toy dataset, Docker
 sandbox, and reward calculation are implemented,
 with six strategies, prompt templates, source extraction, and configurable mock/HTTP
-providers. API endpoints, evaluation runner, and frontend remain future phases.
+providers. Offline table collection, frozen policy comparisons, and plots are also
+implemented. API endpoints and frontend remain future phases.
 
 ## Stack
 
@@ -152,3 +153,24 @@ execution. See [sandbox setup, limits, and tests](docs/sandbox.md) and
 [dataset notes](data/README.md). Run `python -m pytest -q` for all unit tests;
 set `RUN_DOCKER_TESTS=1` to include container integration tests. Unavailable Docker
 or a missing local image causes explicit integration skips.
+
+## Offline evaluation
+
+The dataset has 30 tasks (6 demonstration, 12 development, 12 held-out), each with
+visible and hidden suites. The evaluation CLI collects paired reward tables through
+Docker, trains policies on development visible rewards, freezes them for held-out
+tasks, and compares UCB, random, cheapest, development-best fixed, and all six fixed
+arms over at least five seeds. Reports include CSV/JSON logs, mean ± seed SD,
+learning/latency/arm-frequency plots, and a visible-versus-hidden reward-proxy audit.
+
+```powershell
+$env:PYTHONPATH = 'backend/src'
+python -m assistant.evaluation simulate --out artifacts/simulated-table --seeds 0 1 2 3 4
+python -m assistant.evaluation evaluate --table artifacts/simulated-table/table.json --out artifacts/simulated-report --train-rounds 120
+```
+
+These commands produce **SIMULATED** outcomes and latencies for pipeline checks,
+with no model calls or candidate execution. Measured collection requires Docker
+and never substitutes simulation when unavailable. See [reproducible commands,
+measured collection, and interpretation](docs/evaluation.md). Artifacts stay ignored;
+no measured model results are claimed by the synthetic example.

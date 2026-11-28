@@ -30,6 +30,10 @@ and modular. Do not implement features during scaffold-only tasks.
 - Separate demonstrations, development tasks, and held-out evaluation tasks.
 - Compare uniform random and all fixed arms under documented equal budgets.
 - Record seeds, configuration, model identity, counts, timings, and errors.
+- Offline comparisons use at least five seeds, train only on development visible
+  rewards, and freeze policies before held-out evaluation. Hidden tests are audit
+  data only. Label every table, log, and plot as simulated or measured; never turn
+  unavailable Docker runs into simulated measurements.
 - Never execute generated code directly on the host. A subprocess alone is not
   a security sandbox. Require isolation, no network, and CPU/memory/time/output limits.
 - Never commit secrets, `.env`, real credentials, generated code artifacts, or private

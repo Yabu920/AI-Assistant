@@ -2,7 +2,7 @@
 
 Validated Python models live in `backend/src/assistant/contracts/models.py` and
 module protocols in `contracts/protocols.py`. Generation, UCB, dataset fixtures,
-Docker testing, and rewards are implemented; other
+Docker testing, rewards, and offline evaluation are implemented; other
 module boundaries and HTTP routes remain planned. Models forbid extra fields and
 are frozen at the field level. All identifiers are nonempty strings, times are
 finite nonnegative seconds, and UCB reward values are finite in [0, 1]. Raw reward
@@ -31,8 +31,9 @@ to the orchestration layer.
 
 Protocols describe module boundaries; `generation/service.py` implements generation
 and `learner/ucb.py` implements Bandit. `testing/sandbox.py` implements SandboxRunner
-and `testing/reward.py` implements RewardCalculator. Persistence and the other concrete modules
-are deferred. Provider-specific contracts
+and `testing/reward.py` implements RewardCalculator. `evaluation/runner.py` implements
+the offline Evaluator and `evaluation/plots/render.py` implements Plotter. API and
+frontend implementations remain deferred. Provider-specific contracts
 remain inside generation: `LLMProvider.complete(prompt: str, *, seed: int) -> str`
 is async, with `ProviderConfig` and `create_provider` for configuration.
 
@@ -133,6 +134,23 @@ Report candidate counts alongside results because arms have different generation
 costs. Report mean reward, any-candidate full-pass rate, latency, cumulative reward,
 and arm frequencies. Save raw records and plots under ignored `artifacts/`.
 Do not label estimated reward gaps as true regret without a defined oracle.
+
+`RewardTable` and `RewardRow` in `evaluation/table.py` are additive offline schemas;
+existing shared contracts stay unchanged. Each row holds a visible EvaluationRecord,
+hidden results/reward, split, and collection duration. Metadata records explicit
+simulated/measured mode, at least five unique seeds, fixed reward configuration,
+dataset hash, and public run settings. Complete rectangular coverage is required;
+rewards are recomputed to validate stored values. Infrastructure failures abort
+collection, leaving partial rows that cannot be loaded as a complete table.
+
+`OfflineEvaluator.run(tasks, policy, configuration)` looks up cached rows using
+`seed`, `phase` (`development` or `test`), and `policy` label. It updates only in
+development. `compare()` trains each seed independently, freezes policies, and
+checks that held-out evaluation does not mutate statistics. UCB freezes to the
+highest empirical mean; random retains its distribution. Best-fixed is chosen only
+from development visible rewards; cheapest is zero-shot/one sample. All six fixed
+arms are also reported. Hidden outcomes only audit the visible-selected candidate.
+Mean/SD are calculated from seed-level means. See [CLI, budgets, and limitations](evaluation.md).
 
 ## Planned HTTP boundary
 
