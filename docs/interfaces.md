@@ -2,8 +2,8 @@
 
 Validated Python models live in `backend/src/assistant/contracts/models.py` and
 module protocols in `contracts/protocols.py`. Generation, UCB, dataset fixtures,
-Docker testing, rewards, and offline evaluation are implemented; other
-module boundaries and HTTP routes remain planned. Models forbid extra fields and
+Docker testing, rewards, offline evaluation, API, and dashboard are implemented.
+Models forbid extra fields and
 are frozen at the field level. All identifiers are nonempty strings, times are
 finite nonnegative seconds, and UCB reward values are finite in [0, 1]. Raw reward
 may be negative. Collections serialize as JSON arrays.
@@ -32,8 +32,8 @@ to the orchestration layer.
 Protocols describe module boundaries; `generation/service.py` implements generation
 and `learner/ucb.py` implements Bandit. `testing/sandbox.py` implements SandboxRunner
 and `testing/reward.py` implements RewardCalculator. `evaluation/runner.py` implements
-the offline Evaluator and `evaluation/plots/render.py` implements Plotter. API and
-frontend implementations remain deferred. Provider-specific contracts
+the offline Evaluator and `evaluation/plots/render.py` implements Plotter. The API
+orchestrates these independent modules; React uses HTTP only. Provider-specific contracts
 remain inside generation: `LLMProvider.complete(prompt: str, *, seed: int) -> str`
 is async, with `ProviderConfig` and `create_provider` for configuration.
 
@@ -152,16 +152,30 @@ from development visible rewards; cheapest is zero-shot/one sample. All six fixe
 arms are also reported. Hidden outcomes only audit the visible-selected candidate.
 Mean/SD are calculated from seed-level means. See [CLI, budgets, and limitations](evaluation.md).
 
-## Planned HTTP boundary
+## HTTP boundary
 
 | Endpoint | Request | Response |
 | --- | --- | --- |
-| `POST /api/v1/generate` | `task_id`, optional `seed`; task must be registered server-side | `batch_id`, selected `arm`, candidate code and test summaries, batch `reward` |
-| `GET /api/v1/learner` | None | `arms: list[ArmStats]`, `total_pulls` |
+| `POST /api/v1/generate` | `task_id`, optional `seed`, required UUID `Idempotency-Key` header | `batch_id`, selected `arm`, candidates with test summaries, batch `reward`, provider/mode and update/replay flags |
+| `GET /api/v1/learner` | None | Six arm statistics plus scores, `total_pulls`, last 100 measured update records |
+| `GET /api/v1/tasks` | None | Task IDs, instructions, splits and learner-update eligibility; no tests or references |
+| `GET /api/v1/health` | None | Docker readiness, provider identity, public reward parameters |
+| `GET /api/v1/evaluations` | None | Configured opaque table IDs and the explicit simulated example |
+| `POST /api/v1/evaluations` | `source_id`, optional development `train_rounds` (6–240) | Mode/provider, seed-level summary metrics, development curves, held-out frequencies and hidden audit metrics |
 
 The server owns task/test lookup, arm selection, provider access, and execution.
 Use structured errors `{error: {code, message, request_id}}`; distinguish invalid
 requests, generation failures, and sandbox infrastructure failures. Transport status
-codes and concrete schemas will be finalized with API implementation. Frontend
-views must support pending, success, and error states. Offline evaluation remains
-a separate workflow. No routes or client functions exist in this foundation.
+codes and schemas are defined in `api/schemas.py` and exported as OpenAPI.
+Frontend transport types in `frontend/src/api/schema.ts` are generated from that
+schema, with snapshot consistency checked by tests. Views support empty, pending,
+error, and success states. Offline comparison never updates the live learner.
+
+Generation is serialized and committed through a durable SQLite request/batch
+ledger. Identical retries return a cached response; conflicting or interrupted IDs
+return 409. A successful development reward and its completed response commit
+atomically, and learner state is rebuilt from unique committed batch updates.
+Demonstration and held-out workspace runs never update the learner; held-out runs
+use the largest empirical mean. The concrete runtime sandbox is always Docker,
+with preflight before model calls; simulated evaluations have a separate explicit
+source and never become measured generation. See [API operations](api.md).

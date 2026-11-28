@@ -1,1 +1,1 @@
-"""Reserved package; implementation deferred."""
+"""Versioned FastAPI schemas and application orchestration."""

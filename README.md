@@ -6,13 +6,13 @@ An adaptive code generation research project using UCB reinforcement learning
 **Status:** typed contracts, code generation, the UCB learner, toy dataset, Docker
 sandbox, and reward calculation are implemented,
 with six strategies, prompt templates, source extraction, and configurable mock/HTTP
-providers. Offline table collection, frozen policy comparisons, and plots are also
-implemented. API endpoints and frontend remain future phases.
+providers. Offline table collection, frozen policy comparisons, plots, a versioned
+FastAPI API, and a responsive React dashboard are implemented.
 
 ## Stack
 
 Python 3.11+, FastAPI, NumPy, Pytest, and Matplotlib; React, TypeScript, and
-Tailwind CSS for the planned frontend.
+Tailwind CSS, Vite, and Recharts for the frontend.
 
 ## Layout
 
@@ -57,8 +57,43 @@ On macOS/Linux, activate with `source .venv/bin/activate` and copy with
 `.env` files are not loaded automatically.
 Keep real keys in your local environment or ignored `.env` files.
 
-Run `python -m pytest` for unit tests; all provider calls use mocks. Frontend dependencies, build tooling,
-and launch commands will be added with the first UI implementation.
+Run `python -m pytest` for unit/API tests; all provider calls use mocks.
+
+## API and dashboard setup
+
+From the root with the Python environment active:
+
+```powershell
+docker build -t assistant-sandbox:1 sandbox
+$env:PYTHONPATH = 'backend/src'
+python -m uvicorn assistant.api.main:app --host 127.0.0.1 --port 8000 --workers 1 --env-file .env
+```
+
+In a second terminal, using Node 20.19+:
+
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Visit `http://127.0.0.1:5173`; API docs are at `http://127.0.0.1:8000/docs`.
+The code workspace shows task selection, UCB strategy, code, tests and rewards.
+The learning dashboard separates online measured statistics from offline frozen
+policy comparisons and hidden-test analysis. Simulated reports are always labeled.
+Generation stops safely when Docker is unavailable; the dashboard and explicit
+simulation remain usable. Default generation uses a mock provider, not a real LLM.
+
+Server credentials stay in `.env` or the process environment. Real HTTP calls
+require both `LLM_PROVIDER=http` and `API_ALLOW_HTTP=true`, plus a model/key.
+The frontend's `.env.local` contains only the public API URL. Persistent SQLite
+request/batch records prevent duplicate learner updates, including across retries
+and restarts. Only development tasks update the live learner.
+
+Use `npm run generate:api` after wire-schema changes and `npm run build` to type-check
+and build the frontend. See [API setup, endpoints, state, and safety](docs/api.md)
+for environment configuration, recorded result sources, and verification commands.
 
 ## Project requirements
 
