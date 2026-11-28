@@ -1,0 +1,7 @@
+[
+  {"id": "add.visible", "task_id": "add", "visibility": "visible", "function_name": "add", "cases": [{"args": [2, 3], "expected": 5}, {"args": [-1, 1], "expected": 0}]},
+  {"id": "sum_even.visible", "task_id": "sum_even", "visibility": "visible", "function_name": "sum_even", "cases": [{"args": [[1, 2, 3, 4]], "expected": 6}, {"args": [[]], "expected": 0}]},
+  {"id": "reverse_words.visible", "task_id": "reverse_words", "visibility": "visible", "function_name": "reverse_words", "cases": [{"args": ["hello world"], "expected": "world hello"}, {"args": ["one"], "expected": "one"}]},
+  {"id": "palindrome.visible", "task_id": "palindrome", "visibility": "visible", "function_name": "palindrome", "cases": [{"args": ["Racecar"], "expected": true}, {"args": ["hello"], "expected": false}]},
+  {"id": "clamp.visible", "task_id": "clamp", "visibility": "visible", "function_name": "clamp", "cases": [{"args": [5, 0, 10], "expected": 5}, {"args": [12, 0, 10], "expected": 10}]}
+]

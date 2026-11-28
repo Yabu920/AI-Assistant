@@ -1,7 +1,8 @@
 # Shared interfaces
 
 Validated Python models live in `backend/src/assistant/contracts/models.py` and
-module protocols in `contracts/protocols.py`. Generation and UCB are implemented; other
+module protocols in `contracts/protocols.py`. Generation, UCB, dataset fixtures,
+Docker testing, and rewards are implemented; other
 module boundaries and HTTP routes remain planned. Models forbid extra fields and
 are frozen at the field level. All identifiers are nonempty strings, times are
 finite nonnegative seconds, and UCB reward values are finite in [0, 1]. Raw reward
@@ -29,7 +30,8 @@ to the orchestration layer.
 ## Module boundaries
 
 Protocols describe module boundaries; `generation/service.py` implements generation
-and `learner/ucb.py` implements Bandit. Persistence and the other concrete modules
+and `learner/ucb.py` implements Bandit. `testing/sandbox.py` implements SandboxRunner
+and `testing/reward.py` implements RewardCalculator. Persistence and the other concrete modules
 are deferred. Provider-specific contracts
 remain inside generation: `LLMProvider.complete(prompt: str, *, seed: int) -> str`
 is async, with `ProviderConfig` and `create_provider` for configuration.
@@ -97,17 +99,29 @@ time exceeds T, raw reward can fall below L and normalized value saturates at 0;
 record both values so clipping is visible. Even zero raw reward maps above 0 when
 lambda is positive; this is the intentional fixed affine scale. Use the same
 lambda and T across arms, policies, and seeds; never fit bounds to observed runs.
-Suggested initial values are lambda=0.01 per second and T=60 seconds (configuration
-placeholders only). Report raw reward, normalized reward, best pass fraction, and
-latency separately. Reward calculation is deferred to the testing/reward phase.
+Default values are lambda=0.01 per second and T=60 seconds, supplied explicitly
+to `BestCandidateReward`. Report raw reward, normalized reward, best pass fraction,
+and latency separately. Invalid or incomplete result sets raise `ValueError`;
+infrastructure failures raise `InfrastructureFailure` and must not update UCB.
 
 ## Sandbox requirements
 
 Run generated Python with trusted Pytest suites in disposable isolation, without
 credentials, network access, or host filesystem access. Enforce CPU, memory,
-wall-clock, process, and output limits and clean up after every run. Use a read-only
-test mount and a controlled result channel; do not trust candidate stdout as test
-results. A concrete sandbox technology is deliberately not selected yet.
+wall-clock, process, and output limits and clean up after every run. The Docker
+implementation keeps the trusted harness in a read-only image and expected test
+values in supervisor memory, with no test or host bind mounts. Candidate workers
+run under a separate unprivileged UID and return JSON values, never trusted test
+reports. See [sandbox operation and limits](sandbox.md). Missing Docker/image,
+unsupported isolation, malformed reports, or cleanup failure are infrastructure
+errors; no generated code is ever executed on the host.
+
+Dataset-specific typed contracts are additive in `contracts/datasets.py`:
+`DatasetTask` associates Task with a disjoint split and demonstration-only reference;
+`TestSuite` contains registered ID, task ID, visibility, function name, and bounded
+JSON `TestCase` inputs/expectations. Generation contracts remain unchanged. The
+dataset loader exposes demonstration examples separately; hidden fixtures are
+withheld from prompts, not secret from repository readers.
 
 ## Offline evaluation
 

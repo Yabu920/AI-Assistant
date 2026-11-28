@@ -1,0 +1,7 @@
+[
+  {"id": "add.hidden", "task_id": "add", "visibility": "hidden", "function_name": "add", "cases": [{"args": [-7, -8], "expected": -15}, {"args": [0, 0], "expected": 0}, {"args": [1000000000, 1], "expected": 1000000001}]},
+  {"id": "sum_even.hidden", "task_id": "sum_even", "visibility": "hidden", "function_name": "sum_even", "cases": [{"args": [[-4, -3, 0, 2, 2]], "expected": 0}, {"args": [[1, 3, 5]], "expected": 0}, {"args": [[2, 2]], "expected": 4}]},
+  {"id": "reverse_words.hidden", "task_id": "reverse_words", "visibility": "hidden", "function_name": "reverse_words", "cases": [{"args": ["   a\tb\n c  "], "expected": "c b a"}, {"args": [""], "expected": ""}, {"args": ["  "], "expected": ""}]},
+  {"id": "palindrome.hidden", "task_id": "palindrome", "visibility": "hidden", "function_name": "palindrome", "cases": [{"args": ["A man, a plan, a canal: Panama!"], "expected": true}, {"args": [""], "expected": true}, {"args": ["0P"], "expected": false}]},
+  {"id": "clamp.hidden", "task_id": "clamp", "visibility": "hidden", "function_name": "clamp", "cases": [{"args": [-20, -10, -1], "expected": -10}, {"args": [3, 3, 3], "expected": 3}, {"args": [10, 0, 10], "expected": 10}]}
+]

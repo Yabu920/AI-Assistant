@@ -3,9 +3,10 @@
 An adaptive code generation research project using UCB reinforcement learning
 (a multi-armed bandit) and automated unit testing.
 
-**Status:** typed contracts, code generation, and the UCB learner are implemented,
+**Status:** typed contracts, code generation, the UCB learner, toy dataset, Docker
+sandbox, and reward calculation are implemented,
 with six strategies, prompt templates, source extraction, and configurable mock/HTTP
-providers. Sandbox, API endpoints, evaluation runner, and frontend remain future phases.
+providers. API endpoints, evaluation runner, and frontend remain future phases.
 
 ## Stack
 
@@ -17,6 +18,7 @@ Tailwind CSS for the planned frontend.
 ```text
 backend/src/assistant/
   contracts/       Shared data models and protocol definitions
+  datasets/        Task split and trusted JSON test-suite loading
   generation/      Model adapter, prompt strategies, candidate sampling
   learner/         UCB selection and incremental reward statistics
   testing/         Isolated test execution and reward calculation
@@ -33,6 +35,7 @@ tests/
   unit/
   integration/
 data/              Dataset format notes; local datasets stay untracked
+sandbox/           Trusted container harness and Dockerfile
 artifacts/         Ignored generated results, logs, and plots
 docs/interfaces.md Shared module and API contract
 ```
@@ -107,7 +110,7 @@ checks syntax using `ast.parse`, and returns source without executing it. Syntax
 validation does not establish correctness or safety. Failed samples are omitted,
 sanitized errors identify their slots, and later samples are still attempted.
 Batch duration measures generation, extraction, and failures together. Cancellation
-propagates. Reward calculation and generated-code execution are not implemented.
+propagates. Candidate execution is available only through the isolated Docker runner.
 
 ## UCB learning
 
@@ -131,4 +134,21 @@ Reward must already be normalized to [0, 1] according to the documented reward
 design. Invalid updates leave state unchanged. The exploration coefficient is a
 constructor option; environment variables are not loaded by the learner. State is
 local to each instance and reset retains its coefficient. Tests use synthetic
-reward streams only; no generated-code testing or evaluation runner is included.
+reward streams only.
+
+## Testing and rewards
+
+`assistant.datasets.load_dataset()` loads separate demonstration, development, and
+held-out task splits with visible and hidden JSON test suites. Only demonstration
+references enter few-shot prompts. `DockerSandboxRunner` implements isolated testing;
+`BestCandidateReward` implements best pass fraction minus the elapsed-time penalty
+and the documented bounded UCB normalization. Existing contract fields and method
+signatures are preserved.
+
+Build the trusted local image with `docker build -t assistant-sandbox:1 sandbox`.
+The runner requires a Linux Docker daemon and supported resource controls; it
+returns an infrastructure error if unavailable and never falls back to host
+execution. See [sandbox setup, limits, and tests](docs/sandbox.md) and
+[dataset notes](data/README.md). Run `python -m pytest -q` for all unit tests;
+set `RUN_DOCKER_TESTS=1` to include container integration tests. Unavailable Docker
+or a missing local image causes explicit integration skips.

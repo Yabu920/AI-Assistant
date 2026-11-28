@@ -1,0 +1,7 @@
+[
+  {"task": {"id": "add", "instruction": "Implement add(a, b) returning the sum of two integers.", "test_suite_id": "add.visible"}, "split": "demonstration", "reference_code": "def add(a, b):\n    return a + b"},
+  {"task": {"id": "sum_even", "instruction": "Implement sum_even(values) returning the sum of the even integers in a list.", "test_suite_id": "sum_even.visible"}, "split": "development"},
+  {"task": {"id": "reverse_words", "instruction": "Implement reverse_words(text) reversing whitespace-separated word order and joining with single spaces.", "test_suite_id": "reverse_words.visible"}, "split": "development"},
+  {"task": {"id": "palindrome", "instruction": "Implement palindrome(text), returning whether text is a palindrome, ignoring case and non-alphanumeric characters.", "test_suite_id": "palindrome.visible"}, "split": "test"},
+  {"task": {"id": "clamp", "instruction": "Implement clamp(value, low, high) returning value limited to inclusive integer bounds; assume low <= high.", "test_suite_id": "clamp.visible"}, "split": "test"}
+]

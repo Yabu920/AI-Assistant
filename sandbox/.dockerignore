@@ -1,0 +1,5 @@
+*
+!Dockerfile
+!supervisor.py
+!checks.py
+!worker.py
