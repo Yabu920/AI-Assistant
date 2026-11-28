@@ -1,7 +1,7 @@
 # Shared interfaces
 
 Validated Python models live in `backend/src/assistant/contracts/models.py` and
-module protocols in `contracts/protocols.py`. Generation is implemented; other
+module protocols in `contracts/protocols.py`. Generation and UCB are implemented; other
 module boundaries and HTTP routes remain planned. Models forbid extra fields and
 are frozen at the field level. All identifiers are nonempty strings, times are
 finite nonnegative seconds, and UCB reward values are finite in [0, 1]. Raw reward
@@ -28,8 +28,9 @@ to the orchestration layer.
 
 ## Module boundaries
 
-Protocols describe module boundaries; `generation/service.py` implements generation.
-Persistence and the other concrete modules are deferred. Provider-specific contracts
+Protocols describe module boundaries; `generation/service.py` implements generation
+and `learner/ucb.py` implements Bandit. Persistence and the other concrete modules
+are deferred. Provider-specific contracts
 remain inside generation: `LLMProvider.complete(prompt: str, *, seed: int) -> str`
 is async, with `ProviderConfig` and `create_provider` for configuration.
 
@@ -57,6 +58,23 @@ Use a stable arm order: zero-shot 1, 3, 5, then few-shot 1, 3, 5. Select each un
 arm before using `mean_reward + c * sqrt(log(total_pulls) / arm_pulls)`, with
 `c >= 0` and default `sqrt(2)`. Break ties by stable arm order. Incremental mean:
 `new_mean = old_mean + (reward - old_mean) / new_pulls`.
+
+`UCBLearner(exploration_coefficient=sqrt(2))` accepts any finite nonnegative real
+coefficient, including zero for greedy selection after initial exploration. It
+implements the existing `Bandit` interface without changing shared model fields.
+`select_arm()` and `scores()` are read-only; untried arms have infinite scores and
+always take priority. Repeated selection before an update returns the same arm.
+Counts represent completed reward updates, not reservations or in-flight batches.
+`update(arm_id, reward)` accepts only finite real normalized rewards in [0, 1];
+booleans, numeric strings, unknown arm IDs, and invalid numbers raise `ValueError`
+without changing state. Supply `BatchReward.value`, never `raw_value`.
+
+`snapshot()` returns a detached list of frozen `ArmStats` in canonical order;
+`total_pulls` is the sum of their counts. `scores()` returns a detached mapping in
+the same order. `reset()` clears all counts and means while retaining the configured
+coefficient. State is in memory and intended for one sequential owner. The caller
+handles batch deduplication and any concurrent access. The learner depends only on
+shared contracts and does not generate, test, normalize rewards, or run evaluation.
 
 For completed test runs with `total > 0`, candidate pass fraction is `passed / total`.
 Timeouts, execution errors, missing candidates, and zero collected tests have pass

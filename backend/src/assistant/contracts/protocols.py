@@ -1,4 +1,4 @@
-"""Module boundaries only; concrete learner/testing/evaluation are deferred."""
+"""Shared module boundaries, independent of their concrete implementations."""
 
 from pathlib import Path
 from typing import Mapping, Protocol, Sequence

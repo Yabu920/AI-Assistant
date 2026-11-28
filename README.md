@@ -3,9 +3,9 @@
 An adaptive code generation research project using UCB reinforcement learning
 (a multi-armed bandit) and automated unit testing.
 
-**Status:** typed contracts and code generation are implemented, with six strategies,
-prompt templates, source extraction, and configurable mock/HTTP providers. Learner,
-sandbox, API endpoints, evaluation runner, and frontend remain future phases.
+**Status:** typed contracts, code generation, and the UCB learner are implemented,
+with six strategies, prompt templates, source extraction, and configurable mock/HTTP
+providers. Sandbox, API endpoints, evaluation runner, and frontend remain future phases.
 
 ## Stack
 
@@ -108,3 +108,27 @@ validation does not establish correctness or safety. Failed samples are omitted,
 sanitized errors identify their slots, and later samples are still attempted.
 Batch duration measures generation, extraction, and failures together. Cancellation
 propagates. Reward calculation and generated-code execution are not implemented.
+
+## UCB learning
+
+```python
+from assistant.learner import UCBLearner
+
+learner = UCBLearner(exploration_coefficient=2 ** 0.5)
+arm = learner.select_arm()
+# Once a batch has a normalized reward (illustrative value only):
+learner.update(arm.id, 0.8)
+stats = learner.snapshot()  # Six frozen ArmStats in stable strategy order.
+scores = learner.scores()  # Untried arms have infinite priority.
+total = learner.total_pulls
+learner.reset()
+```
+
+The learner first tries each arm in stable order, then selects the largest UCB
+score, breaking ties in that same order. Selection does not reserve an arm or
+increment counts; update once per completed batch before the next selection.
+Reward must already be normalized to [0, 1] according to the documented reward
+design. Invalid updates leave state unchanged. The exploration coefficient is a
+constructor option; environment variables are not loaded by the learner. State is
+local to each instance and reset retains its coefficient. Tests use synthetic
+reward streams only; no generated-code testing or evaluation runner is included.
