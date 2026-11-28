@@ -265,3 +265,26 @@ def test_changed_reward_configuration_requires_a_new_state_database(setup):
     with pytest.raises(RuntimeError, match="configuration changed"):
         with TestClient(changed):
             pass
+
+
+def test_incomplete_http_configuration_is_not_ready_or_executed(setup):
+    _, settings, sandbox, generator = setup
+    app = create_app(settings.model_copy(update={"allow_http": True}), sandbox=sandbox,
+                     generator=generator, provider_config=ProviderConfig(provider="http"))
+    with TestClient(app) as client:
+        assert not client.get("/api/v1/health").json()["generation_enabled"]
+        response = generate(client)
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "provider_unconfigured"
+        assert generator.calls == sandbox.calls == 0
+
+
+def test_unexpected_read_errors_follow_safe_json_contract(setup, monkeypatch):
+    app, _, _, _ = setup
+    with TestClient(app, raise_server_exceptions=False) as client:
+        def broken():
+            raise RuntimeError("private-unit-credential")
+        monkeypatch.setattr(app.state.service, "learner_response", broken)
+        response = client.get("/api/v1/learner")
+        assert response.status_code == 500 and "private-unit-credential" not in response.text
+        assert response.json()["error"]["code"] == "operation_failed"

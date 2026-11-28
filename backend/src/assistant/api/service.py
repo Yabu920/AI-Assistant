@@ -68,6 +68,11 @@ class ApplicationService:
     def model_name(self):
         return "mock-placeholder-not-an-LLM" if self.provider == "mock" else self.provider_config.model
 
+    @property
+    def provider_configured(self):
+        return self.provider == "mock" or bool(
+            self.provider_config.model.strip() and self.provider_config.api_key.get_secret_value().strip())
+
     def learner(self):
         learner = UCBLearner(self.settings.exploration)
         for _, arm_id, value, _, _ in self.ledger.updates():
@@ -89,6 +94,8 @@ class ApplicationService:
             raise ApplicationError(404, "task_not_found", "Choose a registered task.")
         if self.provider == "http" and not self.settings.allow_http:
             raise ApplicationError(503, "provider_disabled", "HTTP model calls are disabled by the server.")
+        if not self.provider_configured:
+            raise ApplicationError(503, "provider_unconfigured", "Configure the HTTP model and credentials on the server before starting a run.")
         if not await asyncio.to_thread(self.sandbox.available):
             raise ApplicationError(503, "sandbox_unavailable", "Docker isolation is unavailable. Start the Linux Docker daemon and build the trusted sandbox image, then start a new run.")
         learner = self.learner()

@@ -53,12 +53,16 @@ def create_app(settings: Settings | None = None, *, sandbox=None, generator=None
     async def application_error(request, exc):
         return JSONResponse(error_payload(exc.code, exc.message), status_code=exc.status)
 
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, exc):
+        return JSONResponse(error_payload("operation_failed", "The operation could not be completed. Retry a generation request with the same request ID to recover its recorded outcome."), status_code=500)
+
     @app.get("/api/v1/health", response_model=HealthResponse)
     async def health(request: Request):
         service = request.app.state.service
         available = await asyncio.to_thread(service.sandbox.available)
         return HealthResponse(sandbox_available=available, provider=service.provider, model_name=service.model_name,
-            generation_enabled=available and (service.provider != "http" or settings.allow_http),
+            generation_enabled=available and service.provider_configured and (service.provider != "http" or settings.allow_http),
             time_penalty=settings.time_penalty, normalization_seconds=settings.normalization_seconds)
 
     @app.get("/api/v1/tasks", response_model=TaskList)

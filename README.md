@@ -48,7 +48,7 @@ From the repository root:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.lock.txt
 Copy-Item .env.example .env
 ```
 
@@ -209,3 +209,30 @@ with no model calls or candidate execution. Measured collection requires Docker
 and never substitutes simulation when unavailable. See [reproducible commands,
 measured collection, and interpretation](docs/evaluation.md). Artifacts stay ignored;
 no measured model results are claimed by the synthetic example.
+
+## Assignment deliverables and final verification
+
+See [assignment report](docs/assignment-report.md) for the architecture, algorithm,
+reward design, dataset separation, experimental protocol and limitations, and
+[final audit](docs/final-audit.md) for observed check results and artifact hashes.
+These reports distinguish implemented behavior from pending empirical validation.
+`requirements.lock.txt` pins the security-audited Python dependency set;
+`requirements.txt` defines its compatible maintenance ranges and security floors.
+Install the lock before reproducing the audit; the previous system environment
+was not modified by the isolated validation run.
+
+Reproduce the HTTP transport check after building the frontend:
+
+```powershell
+python scripts/http_smoke.py --out artifacts/http-smoke
+```
+
+It starts temporary local servers with a temporary SQLite database and a mock-only
+configuration, checks production assets/API contracts and an explicit simulated
+comparison, then stops its own servers. It makes no model calls and executes no
+candidate source. Ports 8000 and 5173 must be free. It does not verify browser rendering.
+
+Use a fresh `API_STATE_DB` when changing models or experiment configuration. After
+updating the sandbox harness, rebuild the image and use a new experiment database;
+an existing Docker image tag does not update itself. Container tests and measured
+experiments require a working Linux Docker daemon, never a host fallback.

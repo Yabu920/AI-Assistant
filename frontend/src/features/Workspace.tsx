@@ -89,7 +89,7 @@ export default function Workspace({ tasks, health, learner, onUpdated }: {
         </section>
         {copyError && <p role="status" className="text-muted text-sm">{copyError}</p>}
         <section className="panel results-panel" aria-labelledby="result-heading">
-          <div className="panel-heading"><h2 id="result-heading">Run results</h2>{result && <Badge tone="teal">{result.learner_updated ? 'Learner updated' : 'Learner frozen'}</Badge>}</div>
+          <div className="panel-heading"><h2 id="result-heading">Run results</h2>{result && <Badge tone={result.replayed ? 'neutral' : 'teal'}>{result.replayed ? 'Run restored' : result.learner_updated ? 'Learner updated' : 'Learner frozen'}</Badge>}</div>
           {!result ? <Empty title="Ready when you are" compact>Test results and rewards appear after a completed isolated run.</Empty> : <>
             <div className="result-stats"><div><span>Selected strategy</span><strong>{armLabel(result.arm.id)} {result.arm.sample_count === 1 ? 'sample' : 'samples'}</strong></div>
               <div><span>Normalized reward</span><strong className="text-teal">{number(result.reward.value)}</strong></div>

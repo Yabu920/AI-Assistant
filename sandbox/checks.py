@@ -14,6 +14,17 @@ def pytest_generate_tests(metafunc):
     metafunc.parametrize("case", metafunc.config.sandbox_payload["suite"]["cases"])
 
 
+def same_json_value(actual, expected):
+    """Require matching JSON types at every level (True must not equal 1)."""
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, list):
+        return len(actual) == len(expected) and all(same_json_value(a, e) for a, e in zip(actual, expected))
+    if isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(same_json_value(actual[key], value) for key, value in expected.items())
+    return actual == expected
+
+
 def test_case(case, request):
     payload = request.config.sandbox_payload
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
@@ -45,7 +56,7 @@ def test_case(case, request):
             pytest.fail("candidate execution failed", pytrace=False)
         try:
             actual = json.loads(output)
-        except (ValueError, UnicodeError):
+        except (ValueError, UnicodeError, RecursionError):
             request.config.sandbox_failures.append("execution_error")
             pytest.fail("invalid candidate return channel", pytrace=False)
-        assert type(actual) is type(case["expected"]) and actual == case["expected"]
+        assert same_json_value(actual, case["expected"])

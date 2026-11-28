@@ -1,5 +1,5 @@
 FROM python:3.11-slim-bookworm
-RUN pip install --no-cache-dir pytest==8.4.2
+RUN pip install --no-cache-dir pytest==9.2.0 "pygments>=2.20,<3"
 WORKDIR /opt/sandbox
 COPY supervisor.py checks.py worker.py ./
 RUN chmod 0555 /opt/sandbox /opt/sandbox/*.py

@@ -7,7 +7,7 @@ Use Python 3.11+ and Node 20.19+ (or a current supported LTS). From the reposito
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.lock.txt
 Copy-Item .env.example .env
 docker build -t assistant-sandbox:1 sandbox
 $env:PYTHONPATH = 'backend/src'
@@ -145,3 +145,27 @@ arms, rewards, concurrent/restarted retries, infrastructure failure, validation,
 CORS, held-out freezing, and simulated replay isolation. Actual container tests
 skip when Docker/image is unavailable. A frontend build and HTTP smoke check do
 not replace visual browser testing.
+
+The final audit adds a reproducible transport check:
+
+```powershell
+python scripts/http_smoke.py --out artifacts/http-smoke
+```
+
+Build first and leave ports 8000/5173 free. The script owns temporary mock-only
+servers and state, checks asset/schema responses, cached failures, conflicting IDs,
+Docker fail-safe behavior and explicit simulated evaluation, and shuts down its
+processes. It never generates or executes candidate code or calls an LLM.
+HTTP readiness also checks the configured model/key; missing HTTP configuration
+returns `provider_unconfigured` (503). Unexpected read errors use a sanitized JSON
+500 response rather than leaking private diagnostics or returning an inconsistent
+plain-text body. Restored runs are labeled as restored, without another update.
+
+On managed Windows environments where `npm` incorrectly resolves to a JavaScript
+file and exits without doing work, invoke its Node entry point explicitly:
+
+```powershell
+$npmCli = Join-Path (Split-Path (Get-Command node).Source) 'node_modules/npm/bin/npm-cli.js'
+node $npmCli ci
+node $npmCli run build
+```

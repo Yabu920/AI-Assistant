@@ -113,3 +113,8 @@ tests run correct and failing fixtures, timeout/memory/output/process limits,
 report spoofing, and UID/capability/filesystem/network boundaries inside containers.
 They skip explicitly if the opt-in variable is absent or Docker/image preflight
 fails. A skipped integration suite does not verify live isolation.
+
+The audited JSON comparator checks types recursively, including inside arrays and
+objects. Returning `[true]` for expected `[1]`, or a Boolean for an integer count in
+a dictionary, is a test failure. Rebuild the sandbox image after updating harness
+files; an existing local image tag does not automatically include source changes.

@@ -24,12 +24,13 @@ def checks(monkeypatch):
 @pytest.mark.parametrize("mode,expected_failure", [
     ("valid", None), ("wrong", None), ("timeout", "timeout"), ("cpu", "timeout"),
     ("crash", "execution_error"), ("json", "execution_error"), ("output", "execution_error"),
-    ("forged_report", None),
+    ("forged_report", None), ("nested_bool", None), ("nested_dict", None), ("nested_valid", None),
+    ("deep_json", "execution_error"),
 ])
 def test_trusted_comparison_and_failure_classification(checks, monkeypatch, mode, expected_failure):
     config = SimpleNamespace(sandbox_payload={
         "source_path": "/tmp/candidate.py", "suite": {"function_name": "add"},
-        "case_timeout": 2, "output_bytes": 1024,
+        "case_timeout": 2, "output_bytes": 65536 if mode == "deep_json" else 1024,
     }, sandbox_failures=[])
     request = SimpleNamespace(config=config)
 
@@ -38,7 +39,7 @@ def test_trusted_comparison_and_failure_classification(checks, monkeypatch, mode
         returncode = -24 if mode == "cpu" else (1 if mode == "crash" else 0)
 
         def __init__(self, argv, **options):
-            assert argv[-4:] == ["/tmp/candidate.py", "add", "2", "1024"]
+            assert argv[-4:] == ["/tmp/candidate.py", "add", "2", str(config.sandbox_payload["output_bytes"])]
             self.output = options["stdout"]
 
         def communicate(self, data, timeout):
@@ -49,6 +50,9 @@ def test_trusted_comparison_and_failure_classification(checks, monkeypatch, mode
                 "valid": b"3", "wrong": b"0", "json": b"not JSON",
                 "output": b"x" * 1025,
                 "forged_report": b'{"passed":100,"total":100,"status":"completed"}',
+                "nested_bool": b"[true]", "nested_dict": b'{"count": true}',
+                "nested_valid": b'[{"items": [1, true, null, 1.0]}]',
+                "deep_json": b"[" * 2000 + b"0" + b"]" * 2000,
             }.get(mode, b"")
             self.output.write(content)
 
@@ -57,7 +61,13 @@ def test_trusted_comparison_and_failure_classification(checks, monkeypatch, mode
 
     monkeypatch.setattr(checks.subprocess, "Popen", FakeProcess)
     case = dict(args=[1, 2], kwargs={}, expected=3)
-    if mode == "valid":
+    if mode == "nested_bool":
+        case["expected"] = [1]
+    if mode == "nested_dict":
+        case["expected"] = {"count": 1}
+    if mode == "nested_valid":
+        case["expected"] = [{"items": [1, True, None, 1.0]}]
+    if mode in {"valid", "nested_valid"}:
         checks.test_case(case, request)
     elif expected_failure:
         with pytest.raises(pytest.fail.Exception):
