@@ -24,6 +24,9 @@ and modular. Do not implement features during scaffold-only tasks.
 - Python/FastAPI/NumPy/Pytest backend; React/TypeScript/Tailwind frontend.
 - Six arms: `{zero_shot, few_shot} x {1, 3, 5}` candidate samples.
 - Deterministic UCB initialization/ties, bounded rewards, and one update per batch.
+- Reward design: best candidate test-pass fraction minus lambda times elapsed
+  seconds; record raw reward and use the fixed bounded normalization documented
+  in `docs/interfaces.md` for UCB. Do not average candidate fractions.
 - Separate demonstrations, development tasks, and held-out evaluation tasks.
 - Compare uniform random and all fixed arms under documented equal budgets.
 - Record seeds, configuration, model identity, counts, timings, and errors.

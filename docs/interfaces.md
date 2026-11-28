@@ -1,8 +1,11 @@
-# Shared interfaces (planned, not implemented)
+# Shared interfaces
 
-These language-neutral contracts are the source of truth until typed Python models
-and generated TypeScript transport types exist. All identifiers are strings, times
-are nonnegative seconds, and rewards are finite values in [0, 1].
+Validated Python models live in `backend/src/assistant/contracts/models.py` and
+module protocols in `contracts/protocols.py`. Generation is implemented; other
+module boundaries and HTTP routes remain planned. Models forbid extra fields and
+are frozen at the field level. All identifiers are nonempty strings, times are
+finite nonnegative seconds, and UCB reward values are finite in [0, 1]. Raw reward
+may be negative. Collections serialize as JSON arrays.
 
 ## Data contracts
 
@@ -15,7 +18,7 @@ are nonnegative seconds, and rewards are finite values in [0, 1].
 | Candidate | `id`, `task_id`, `arm_id`, `source_code` |
 | GenerationBatch | `id`, `task_id`, `arm_id`, `candidates`, `duration_seconds`, `error: string or null`; candidate count cannot exceed the requested count |
 | TestResult | `candidate_id`, `status: completed, timeout, execution_error, or infrastructure_error`, `passed`, `failed`, `errors`, `total`, `duration_seconds`; completed counts sum to total |
-| BatchReward | `batch_id`, `arm_id`, `value`, `candidate_rewards`; includes zero for each missing candidate slot |
+| BatchReward | `batch_id`, `arm_id`, normalized `value`, `raw_value`, `elapsed_seconds`, `candidate_rewards`; includes zero for each missing candidate slot |
 | ArmStats | `arm_id`, `pulls`, `mean_reward`; initial pulls and mean are zero |
 | EvaluationRecord | `run_id`, `task_id`, `policy`, `seed`, `arm_id`, `batch`, `test_results`, `reward`, `model_name`, `configuration` |
 
@@ -25,7 +28,10 @@ to the orchestration layer.
 
 ## Module boundaries
 
-Signatures describe interfaces only; persistence and concrete classes are deferred.
+Protocols describe module boundaries; `generation/service.py` implements generation.
+Persistence and the other concrete modules are deferred. Provider-specific contracts
+remain inside generation: `LLMProvider.complete(prompt: str, *, seed: int) -> str`
+is async, with `ProviderConfig` and `create_provider` for configuration.
 
 ```text
 CodeGenerator.generate(request: GenerationRequest) -> GenerationBatch  [async]
@@ -34,7 +40,7 @@ Bandit.update(arm_id: str, reward: float) -> None
 Bandit.snapshot() -> list[ArmStats]
 SandboxRunner.run(candidate: Candidate, test_suite_id: str) -> TestResult [async]
 RewardCalculator.calculate(batch: GenerationBatch, results: list[TestResult],
-                           requested_count: int) -> BatchReward
+                           requested_count: int, *, elapsed_seconds: float) -> BatchReward
 Evaluator.run(tasks: list[Task], policy, configuration) -> list[EvaluationRecord]
 Plotter.render(records: list[EvaluationRecord], output_directory) -> list[path]
 ```
@@ -42,7 +48,7 @@ Plotter.render(records: list[EvaluationRecord], output_directory) -> list[path]
 The orchestrator selects an arm, generates candidates, runs trusted tests for each
 candidate, calculates one batch reward, and updates the learner exactly once.
 Track batch IDs at the orchestration boundary to prevent duplicate updates.
-Provider failures count as zero-reward missing slots; infrastructure failures abort
+Provider failures count as zero-pass-fraction missing slots; infrastructure failures abort
 the batch without a learner update and are recorded separately.
 
 ## UCB and reward semantics
@@ -52,12 +58,30 @@ arm before using `mean_reward + c * sqrt(log(total_pulls) / arm_pulls)`, with
 `c >= 0` and default `sqrt(2)`. Break ties by stable arm order. Incremental mean:
 `new_mean = old_mean + (reward - old_mean) / new_pulls`.
 
-For completed test runs with `total > 0`, candidate reward is `passed / total`.
-Timeouts, execution errors, missing candidates, and zero collected tests score 0.
-Batch reward is the arithmetic mean across the **requested** candidate slots.
-Test errors are included in total and never count as passed. Reject duplicate or
-unrelated result IDs. Infrastructure errors are not evidence of code quality.
-Keep cost and latency as separate metrics initially; cost penalties are deferred.
+For completed test runs with `total > 0`, candidate pass fraction is `passed / total`.
+Timeouts, execution errors, missing candidates, and zero collected tests have pass
+fraction 0. Test errors are included in total and never count as passed. Reject
+duplicate or unrelated result IDs. Infrastructure errors abort without a learner
+update; they are not evidence of code quality.
+
+The assignment reward is `raw_value = max(candidate_rewards, default=0) - lambda * t`,
+where `lambda >= 0` is the configured penalty per second and `t` is elapsed
+wall-clock seconds for the entire batch from generation start through completion
+of all candidate tests (including failures and orchestration overhead). A future
+orchestrator supplies this measured duration explicitly; generation batch duration
+alone excludes testing. All-generation-failure batches still incur elapsed time.
+
+For UCB, fix a normalization horizon `T > 0` before an experiment and calculate
+`L = -lambda * T`, then `value = (clip(raw_value, L, 1) - L) / (1 - L)`.
+This maps to [0, 1] without changing the recorded raw assignment reward. When
+`lambda = 0`, normalization is simply the best candidate fraction. When elapsed
+time exceeds T, raw reward can fall below L and normalized value saturates at 0;
+record both values so clipping is visible. Even zero raw reward maps above 0 when
+lambda is positive; this is the intentional fixed affine scale. Use the same
+lambda and T across arms, policies, and seeds; never fit bounds to observed runs.
+Suggested initial values are lambda=0.01 per second and T=60 seconds (configuration
+placeholders only). Report raw reward, normalized reward, best pass fraction, and
+latency separately. Reward calculation is deferred to the testing/reward phase.
 
 ## Sandbox requirements
 

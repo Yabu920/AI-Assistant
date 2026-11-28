@@ -3,8 +3,9 @@
 An adaptive code generation research project using UCB reinforcement learning
 (a multi-armed bandit) and automated unit testing.
 
-**Status:** foundation only. No generation, learner, sandbox, API endpoints,
-evaluation runner, or frontend application is implemented yet.
+**Status:** typed contracts and code generation are implemented, with six strategies,
+prompt templates, source extraction, and configurable mock/HTTP providers. Learner,
+sandbox, API endpoints, evaluation runner, and frontend remain future phases.
 
 ## Stack
 
@@ -48,11 +49,11 @@ Copy-Item .env.example .env
 ```
 
 On macOS/Linux, activate with `source .venv/bin/activate` and copy with
-`cp .env.example .env`. Configuration is documented but not loaded yet.
+`cp .env.example .env`. Provider configuration reads environment variables;
+`.env` files are not loaded automatically.
 Keep real keys in your local environment or ignored `.env` files.
 
-Run `python -m pytest` once tests are implemented. An empty scaffold currently
-collects no tests (Pytest exit code 5). Frontend dependencies, build tooling,
+Run `python -m pytest` for unit tests; all provider calls use mocks. Frontend dependencies, build tooling,
 and launch commands will be added with the first UI implementation.
 
 ## Project requirements
@@ -62,7 +63,8 @@ and launch commands will be added with the first UI implementation.
 - Use UCB to select an arm and update it once per completed generation batch.
 - Evaluate generated Python against trusted unit tests inside a resource-limited,
   isolated sandbox; never execute generated code in the API or learner process.
-- Calculate bounded rewards from test outcomes with explicit failure handling.
+- Design reward as the best candidate test-pass fraction minus lambda times elapsed
+  seconds; record raw reward and normalize to [0, 1] for UCB using fixed bounds.
 - Compare UCB with uniform random and each of the six fixed-arm baselines.
 - Report quality, candidate cost, latency, arm selection counts, and reward curves
   using reproducible offline tasks and seeds.
@@ -70,5 +72,39 @@ and launch commands will be added with the first UI implementation.
   and trusted tests on the server.
 
 See [shared interfaces](docs/interfaces.md) for the planned contracts and
-[AGENTS.md](AGENTS.md) for contributor requirements. Keep this foundation small;
-do not add product features until explicitly requested.
+[AGENTS.md](AGENTS.md) for contributor requirements.
+
+## Code generation
+
+With `backend/src` on `PYTHONPATH`, use the async service from Python:
+
+```python
+from assistant.contracts.models import ARMS, GenerationRequest, Task
+from assistant.generation import GenerationService, MockProvider
+
+request = GenerationRequest(
+    task=Task(id="identity", instruction="Write identity(x).", test_suite_id="identity-tests"),
+    arm=ARMS[0],  # zero_shot_1; ARMS contains all six strategies in stable order
+    seed=42,
+)
+# Inside an async caller:
+# batch = await GenerationService(MockProvider()).generate(request)
+```
+
+Few-shot requests require one or more `Example` values in `examples`; their count
+is independent of candidate count. `create_provider()` defaults to mock and reads
+`LLM_PROVIDER` from the environment. Explicitly choosing `http` requires
+`MODEL_NAME` and `MODEL_API_KEY`; it uses an HTTPS OpenAI-compatible chat completions
+endpoint configured by `LLM_BASE_URL`. It makes one request per candidate with
+seeds `seed + sample_index`, a per-request timeout, and no automatic retries.
+Remote servers must support the configured fields; seeds do not guarantee remote
+determinism. No live provider calls are made by tests.
+
+The mock returns deterministic placeholder Python based on prompt and seed; it
+does not solve tasks. Batch/candidate IDs are unique per invocation and wall-clock
+timings vary. The generator accepts raw Python or one Python/unlabeled fenced block,
+checks syntax using `ast.parse`, and returns source without executing it. Syntax
+validation does not establish correctness or safety. Failed samples are omitted,
+sanitized errors identify their slots, and later samples are still attempted.
+Batch duration measures generation, extraction, and failures together. Cancellation
+propagates. Reward calculation and generated-code execution are not implemented.
