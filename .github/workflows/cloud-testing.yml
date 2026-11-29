@@ -1,0 +1,58 @@
+name: Cloud testing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUN_DOCKER_TESTS: "1"
+      PYTHONPATH: backend/src:scripts
+      MPLCONFIGDIR: ${{ github.workspace }}/artifacts/matplotlib
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.lock.txt
+      - name: Create artifact directories
+        run: mkdir -p artifacts/cloud/logs "$MPLCONFIGDIR"
+      - name: Install locked Python dependencies
+        run: python -m pip install -r requirements.lock.txt 2>&1 | tee artifacts/cloud/logs/install.log
+      - name: Prepare logs and check Docker
+        run: |
+          docker version 2>&1 | tee artifacts/cloud/logs/docker-version.log
+          docker info 2>&1 | tee artifacts/cloud/logs/docker-info.log
+      - name: Build trusted Docker sandbox
+        run: docker build -t assistant-sandbox:1 sandbox 2>&1 | tee artifacts/cloud/logs/docker-build.log
+      - name: Run all tests and require Docker tests to pass
+        run: |
+          set -o pipefail
+          python -m pytest -p require_docker_tests -ra --junitxml=artifacts/cloud/junit.xml 2>&1 | tee artifacts/cloud/logs/pytest.log
+      - name: Generate simulated reward table
+        if: always()
+        run: |
+          set -o pipefail
+          python -m assistant.evaluation simulate --out artifacts/cloud/simulated-table --seeds 0 1 2 3 4 2>&1 | tee artifacts/cloud/logs/simulate.log
+      - name: Generate simulated evaluation report
+        if: always()
+        run: |
+          set -o pipefail
+          python -m assistant.evaluation evaluate --table artifacts/cloud/simulated-table/table.json --out artifacts/cloud/simulated-report --train-rounds 120 2>&1 | tee artifacts/cloud/logs/evaluate.log
+      - name: Upload logs, test reports, and simulated evaluation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-testing-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/cloud/
+          if-no-files-found: warn
+          retention-days: 14

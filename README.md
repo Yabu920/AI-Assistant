@@ -236,3 +236,22 @@ Use a fresh `API_STATE_DB` when changing models or experiment configuration. Aft
 updating the sandbox harness, rebuild the image and use a new experiment database;
 an existing Docker image tag does not update itself. Container tests and measured
 experiments require a working Linux Docker daemon, never a host fallback.
+
+### Windows without local Docker
+
+You can start the API and dashboard on Windows without Docker to inspect tasks,
+the empty learner and explicitly simulated offline comparisons. Follow the setup
+above, but omit `docker build` and start Uvicorn and Vite as shown. The API reports
+Docker unavailable and generation returns 503 before calling a provider; candidate
+execution and measured reward collection require a working Docker sandbox.
+
+For cloud isolation tests, the workflow must first exist on the repository's
+default branch: GitHub does not expose `workflow_dispatch` for a workflow that
+exists only on a feature branch. After the workflow is added to the default branch,
+open **Actions → Cloud testing → Run workflow**, choose the intended branch, and
+run it manually. Download the `cloud-testing-<run id>-<attempt>`
+artifact from the completed run. It contains Docker/build/test logs, JUnit XML,
+and five-seed **simulated** reward tables, CSV/JSON reports and plots. The job fails
+if Docker tests are skipped, absent or fail. Simulation does not make model calls,
+measure LLM performance, or execute generated code. The cloud job does not supply
+Docker to the local Windows app; locally generated code still requires Docker.
