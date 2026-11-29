@@ -239,6 +239,24 @@ experiments require a working Linux Docker daemon, never a host fallback.
 
 ### Windows without local Docker
 
+For a mock-only local demo, open two PowerShell terminals in the repository.
+Start the backend in the first and the frontend in the second:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-windows.ps1 -Service Backend
+# In a separate terminal:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-windows.ps1 -Service Frontend
+```
+
+Use `-Install` on either command to reinstall dependencies from its lock file.
+The execution-policy option applies only to that PowerShell process. The helper
+does not load credentials from `.env`, modify the existing experiment database,
+or enable paid HTTP calls. It uses a separate ignored Windows demo database and
+loopback ports 8000 and 5173. Stop each server with Ctrl+C. Open
+http://127.0.0.1:5173, choose the Learning dashboard, and run the explicitly
+simulated comparison. Live generation remains unavailable without Docker.
+
+
 You can start the API and dashboard on Windows without Docker to inspect tasks,
 the empty learner and explicitly simulated offline comparisons. Follow the setup
 above, but omit `docker build` and start Uvicorn and Vite as shown. The API reports
